@@ -1,0 +1,4 @@
+do $$ begin
+create policy remove_unused_receipt on storage.objects for delete to authenticated using (bucket_id='private-receipts' and (storage.foldername(name))[1]=(select auth.uid())::text and exists(select 1 from public.bookings b where b.id::text=(storage.foldername(name))[2] and b.user_id=(select auth.uid()) and b.status='quoted'));
+create policy read_unused_receipt_metadata on storage.objects for select to authenticated using (bucket_id='private-receipts' and (storage.foldername(name))[1]=(select auth.uid())::text and exists(select 1 from public.bookings b where b.id::text=(storage.foldername(name))[2] and b.user_id=(select auth.uid()) and b.status='quoted'));
+end $$;

@@ -1,50 +1,74 @@
-import { useState } from 'react';
-import { ArrowRight, BadgeCheck, Camera, Check, CircleCheck, ClipboardList, CreditCard, FlaskConical, IdCard, LockKeyhole } from 'lucide-react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { ArrowRight, CalendarDays, Check, RefreshCw } from 'lucide-react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { AccountForm, CityOptions } from '../components/AccountForm';
+import { IdentityReview, errorText, type Profile } from '../components/IdentityReview';
+import { BookingCheckout, BookingList, OutingForm } from '../components/BookingSteps';
 import { Eyebrow } from '../components/Site';
-import { cities, money, occasions } from '../content';
+import { cities } from '../content';
+import { supabase } from '@/integrations/supabase/client';
+import { useSession } from '@/integrations/supabase/session';
 
-export const bookingPaths = ['register', 'login', 'verify', 'start-order', 'checkout', 'demo-complete'];
-const labels = ['Sample account', 'Verification', 'Outing details', 'Payment review'];
-const methods = ['JazzCash', 'EasyPaisa', 'Bank transfer'];
-const planNotes = ['Meet at the public entrance.', 'Smart casual attire, please.', 'Choose a wheelchair-accessible meeting point.', 'No special requirements.'];
-const stops = ['City centre landmark', 'Public park entrance', 'Shopping mall main gate', 'Café entrance', 'Museum ticket counter', 'Event venue lobby'];
-const nextDate = () => new Date(Date.now() + 86400000 + 5 * 3600000).toISOString().slice(0, 10);
-
-type Plan = { city: string; occasion: string; pickup: string; destination: string; date: string; time: string; duration: number; note: string };
-function Fare({plan}: {plan: Plan}) {
-  const distance = 6 + Math.abs(stops.indexOf(plan.pickup) - stops.indexOf(plan.destination)) * 2;
-  return <aside className="panel fare" aria-label="Sample fare estimate"><div className="icon-tile"><ClipboardList size={21} /></div><h2>Estimated fare</h2><p>Illustrative pricing · PKR</p><dl className="line-items" aria-live="polite"><div><dt>Sample distance</dt><dd>{plan.pickup === plan.destination ? '—' : `${distance} km`}</dd></div><div><dt>Fuel · Rs. 25 / km</dt><dd>{plan.pickup === plan.destination ? '—' : money(distance * 25)}</dd></div><div><dt>Rs. 2,000 × {plan.duration} hrs</dt><dd>{money(2000 * plan.duration)}</dd></div><div className="total"><dt>Estimated total</dt><dd>{plan.pickup === plan.destination ? '—' : money(2000 * plan.duration + distance * 25)}</dd></div></dl><p className="fare-note"><LockKeyhole size={15} /> No live routing or charges.</p></aside>;
-}
+export const bookingPaths = ['register', 'login', 'auth/callback', 'verify', 'start-order', 'checkout', 'bookings'];
+const labels = ['Account', 'Identity check', 'Outing details', 'Checkout'];
 export default function Booking() {
+  const {session, ready} = useSession();
   const location = useLocation();
-  const navigate = useNavigate();
-  const path = location.pathname.split('/')[1];
+  const path = location.pathname.replace(/\/$/, '').slice(1);
+  const auth = path === 'login' || path === 'register' || path === 'auth/callback';
+  const stage = path === 'verify' ? 1 : path === 'start-order' ? 2 : path === 'checkout' ? 3 : 0;
+  const [loaded, setLoaded] = useState('');
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const user = session?.user;
+  const uid = user?.id;
+  const refresh = useCallback(async () => {
+    if (!uid) return;
+    setError('');
+    const {data, error} = await supabase.from('profiles').select('id, city, full_name, verification_status').eq('id', uid).maybeSingle();
+    if (error) {setError(error.message); return;}
+    setProfile(data as Profile | null); setLoaded(uid);
+  }, [uid]);
+  useEffect(() => {void refresh();}, [refresh]);
+  async function completeProfile(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setSaving(true); setError('');
+    const form = new FormData(e.currentTarget);
+    const {error} = await supabase.rpc('complete_profile', {p_name: form.get('name'), p_city: form.get('city')});
+    if (error) setError(errorText(error)); else await refresh();
+    setSaving(false);
+  }
+  if (!ready) return <div className="wrap section" role="status">Checking your account…</div>;
+  if (!user && path === 'auth/callback') {
+    const callbackError = new URLSearchParams(location.hash.slice(1)).get('error_description') ?? new URLSearchParams(location.search).get('error_description');
+    return <div className="wrap section"><div className="panel auth-panel"><h1>Sign-in not completed</h1><p>{callbackError || 'The sign-in link is no longer valid. Please log in or request a new link.'}</p><Link className="btn btn-dark" to="/login">Go to login</Link></div></div>;
+  }
   const params = new URLSearchParams(location.search);
-  const [plan, setPlan] = useState<Plan>(() => ({city: cities.find(c => c.id === params.get('city'))?.id ?? 'lahore', occasion: occasions.find(o => o.id === params.get('occasion'))?.id ?? occasions[0].id, pickup: stops[0], destination: stops[1], date: nextDate(), time: '18:00', duration: 2, note: ''}));
-  const [account, setAccount] = useState(false);
-  const [files, setFiles] = useState({selfie: false, id: false});
-  const [verification, setVerification] = useState<'new' | 'pending' | 'verified'>('new');
-  const [reviewable, setReviewable] = useState(false);
-  const [method, setMethod] = useState(methods[0]);
-  const [review, setReview] = useState(false);
-  const [done, setDone] = useState(false);
-  const login = path === 'login';
-  const stage = path === 'verify' ? 1 : path === 'start-order' ? 2 : path === 'checkout' || path === 'demo-complete' ? 3 : 0;
-  const go = (to: string) => navigate(to);
-  const change = <K extends keyof Plan>(key: K, value: Plan[K]) => {setPlan(p => ({...p, [key]: value})); setReview(false);};
-  if (!account && stage > 0) return <Navigate to={`/register${location.search}`} replace />;
-  if (verification !== 'verified' && stage > 1) return <Navigate to="/verify" replace />;
-  if (!reviewable && stage > 2) return <Navigate to="/start-order" replace />;
-  if (path === 'demo-complete' && !done) return <Navigate to="/checkout" replace />;
-  const city = cities.find(c => c.id === plan.city)!;
-  const occasion = occasions.find(o => o.id === plan.occasion)!;
-  const primary = 'btn btn-dark';
-  return <div className="booking"><div className="demo-banner"><FlaskConical size={17} /> <span><b>DEMO MODE</b><i /> Sample data only. No real accounts, bookings, or payments.</span></div><div className="wrap booking-wrap"><ol className="progress" aria-label="Booking progress">{labels.map((label, i) => <li key={label} className={i === stage ? 'current' : i < stage ? 'past' : ''} aria-current={i === stage ? 'step' : undefined}><span>{i < stage || path === 'demo-complete' ? <Check size={15} /> : i + 1}</span>{label}</li>)}</ol>
-    {stage === 0 && <div className="panel auth-panel"><Eyebrow>STEP 01 · SAMPLE ACCOUNT</Eyebrow><h1>{login ? 'Log in to the demo' : 'Create a free demo account'}</h1><p>{login ? 'Preview the returning-user experience with a built-in account.' : 'Use a prefilled account to try the booking journey. No email, password, or phone number needed.'}</p><div className="sample-box"><b>Ayesha Khan</b><span>ayesha@example.com · Sample account</span></div>{!login && <label className="field">Demo city<select value={plan.city} onChange={e => change('city', e.target.value)}>{cities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}<button className={primary} onClick={() => {setAccount(true); go('/verify');}}>{login ? 'Log in as sample user' : 'Create sample account'} <ArrowRight size={17} /></button><p className="auth-alt">{login ? 'New to the demo?' : 'Trying the returning-user flow?'} <Link className="inline-link" to={`${login ? '/register' : '/login'}${location.search}`}>{login ? 'Sign up free' : 'Log in'}</Link></p></div>}
-    {stage === 1 && <><header className="section-heading page-heading"><Eyebrow>STEP 02 · VERIFICATION</Eyebrow><h1>Verify your demo identity</h1><p>Choose the two built-in samples to see how a review works. Real documents are not accepted.</p></header><div className="sample-grid">{([{id: 'selfie', title: 'Sample selfie', icon: Camera}, {id: 'id', title: 'Sample government ID', icon: IdCard}] as const).map(({id, title, icon: Icon}) => <article className="panel" key={id}><span className="icon-tile"><Icon size={22} /></span><h3>{title}</h3><p>{files[id] ? 'Sample selected' : 'Use a built-in sample. No upload needed.'}</p><button className="btn btn-outline" aria-pressed={files[id]} disabled={verification !== 'new'} onClick={() => setFiles(previous => ({...previous, [id]: !previous[id]}))}>{files[id] ? <><Check size={16} /> Selected</> : 'Use sample'}</button></article>)}</div><div className="review-actions" aria-live="polite">{verification === 'new' ? <button className={primary} disabled={!files.selfie || !files.id} onClick={() => setVerification('pending')}>Submit sample documents <ArrowRight size={17} /></button> : verification === 'pending' ? <><p><b>Pending review.</b> Simulate a reviewer accepting the sample documents.</p><button className={primary} onClick={() => setVerification('verified')}>Simulate approval <ArrowRight size={17} /></button></> : <><p className="status"><BadgeCheck size={20} /> Ayesha Khan · Demo verified</p><button className={primary} onClick={() => go('/start-order')}>Start order <ArrowRight size={17} /></button></>}</div></>}
-    {stage === 2 && <><header className="section-heading page-heading"><Eyebrow>STEP 03 · OUTING DETAILS</Eyebrow><h1>Plan your outing</h1><p>Select sample locations to see how the estimate changes.</p></header><div className="guide-grid"><form className="panel" onSubmit={e => {e.preventDefault(); if (plan.pickup === plan.destination) return; setReviewable(true); setReview(false); setDone(false); go('/checkout');}}><div className="form-grid"><label className="field">City<select value={plan.city} onChange={e => change('city', e.target.value)}>{cities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label className="field">Occasion<select value={plan.occasion} onChange={e => change('occasion', e.target.value)}>{occasions.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label><label className="field">Pickup location<select value={plan.pickup} onChange={e => change('pickup', e.target.value)}>{stops.map(stop => <option key={stop}>{stop}</option>)}</select></label><label className="field">Destination<select value={plan.destination} onChange={e => change('destination', e.target.value)}>{stops.map(stop => <option key={stop}>{stop}</option>)}</select></label><label className="field">Date<input required type="date" value={plan.date} onChange={e => change('date', e.target.value)} /></label><label className="field">Start time (PKT)<input required type="time" value={plan.time} onChange={e => change('time', e.target.value)} /></label><label className="field">Duration<select value={plan.duration} onChange={e => change('duration', Number(e.target.value))}>{[1,2,3,4,5,6,7,8].map(h => <option key={h} value={h}>{h} {h === 1 ? 'hour' : 'hours'}</option>)}</select></label><label className="field">Sample requirements<select value={plan.note} onChange={e => change('note', e.target.value)}><option value="">Choose an optional note</option>{planNotes.map(note => <option key={note}>{note}</option>)}</select></label></div>{plan.pickup === plan.destination && <p className="error-note" role="alert">Choose a destination different from your pickup.</p>}<button className={primary} disabled={plan.pickup === plan.destination}>Proceed to demo payment <ArrowRight size={17} /></button></form><Fare plan={plan} /></div></>}
-    {path === 'checkout' && <><header className="section-heading page-heading"><Eyebrow>STEP 04 · PAYMENT REVIEW</Eyebrow><h1>Review your demo order</h1><p>No account numbers are shown. Do not send money.</p></header><div className="guide-grid"><div className="panel"><h2>{occasion.name} · {city.name}</h2><p>{plan.pickup} → {plan.destination}<br />{plan.date} at {plan.time} PKT · {plan.duration} {plan.duration === 1 ? 'hour' : 'hours'}{plan.note && <><br />{plan.note}</>}</p><fieldset className="methods"><legend>Sample payment method</legend>{methods.map(m => <label key={m} className={method === m ? 'selected-method' : ''}><input type="radio" name="method" value={m} checked={method === m} onChange={() => {setMethod(m); setReview(false);}} /> <CreditCard size={18} /> {m}</label>)}</fieldset>{review && <div className="sample-box" role="status"><b>Sample reference: DEMO-{methods.indexOf(method) + 1}024</b><span>Simulated review complete. No transaction took place.</span></div>}<div className="flex flex-wrap items-center gap-4"><button className={primary} onClick={() => {if (review) {setDone(true); go('/demo-complete');} else setReview(true);}}>{review ? 'Finish demo' : 'Simulate payment review'} <ArrowRight size={17} /></button><Link className="inline-link" to="/start-order">Edit outing</Link></div></div><Fare plan={plan} /></div></>}
-    {path === 'demo-complete' && <div className="panel auth-panel completion"><span className="icon-tile"><CircleCheck size={26} /></span><Eyebrow>SIMULATION FINISHED</Eyebrow><h1>Demo complete</h1><p>You’ve tried the full flow for <b>{occasion.name}</b> in <b>{city.name}</b> using {method}. No booking was placed and no money was transferred.</p><div className="flex flex-wrap gap-3"><Link className={primary} to="/">Back to home <ArrowRight size={17} /></Link><button className="btn btn-outline" onClick={() => {setDone(false); setReview(false); go('/start-order');}}>Plan another sample outing</button></div></div>}
+  if (!user && !auth) {
+    params.set('continue', path);
+    return <Navigate to={`/login?${params}`} replace />;
+  }
+  if (uid && loaded === uid && auth) {
+    const target = params.get('continue');
+    params.delete('continue');
+    const fallback = params.has('city') || params.has('occasion') ? '/start-order' : '/bookings';
+    const next = target && ['verify','start-order','checkout','bookings'].includes(target) ? `/${target}` : fallback;
+    return <Navigate to={`${profile?.verification_status === 'verified' ? next : '/verify'}${params.size ? `?${params}` : ''}`} replace />;
+  }
+  if (uid && loaded === uid && stage > 1 && profile?.verification_status !== 'verified') return <Navigate to={`/verify${location.search}`} replace />;
+  const metadata = user?.user_metadata;
+  const city = cities.find(c => c.id === metadata?.city)?.id;
+  return <div className="booking"><div className="wrap booking-wrap">
+    {path !== 'bookings' && <ol className="progress" aria-label="Booking progress">{labels.map((label, i) => <li key={label} className={i === stage ? 'current' : i < stage ? 'past' : ''} aria-current={i === stage ? 'step' : undefined}><span>{i < stage ? <Check size={15} /> : i + 1}</span>{label}</li>)}</ol>}
+    {error && <div className="panel mb-4" role="alert"><p>{error}</p>{loaded !== uid && <button className="btn btn-outline" onClick={refresh}><RefreshCw size={16} /> Retry</button>}</div>}
+    {!uid && auth && <AccountForm key={path} login={path === 'login'} search={location.search} />}
+    {uid && loaded !== uid && !error && <p role="status">Loading your account…</p>}
+    {uid && loaded === uid && !profile && !auth && <form onSubmit={completeProfile} className="panel auth-panel"><Eyebrow>ACCOUNT DETAILS</Eyebrow><h1>Complete your profile</h1><p>Confirm your name and city before submitting your identity documents.</p><label className="field">Full name<input name="name" autoComplete="name" defaultValue={String(metadata?.full_name ?? '')} required minLength={2} maxLength={100} /></label><label className="field">City<select name="city" defaultValue={city ?? 'lahore'}><CityOptions /></select></label><button className="btn btn-dark" disabled={saving}>{saving ? 'Saving…' : 'Save and continue'} <ArrowRight size={17} /></button></form>}
+    {profile && uid === profile.id && loaded === uid && <>
+      {path === 'verify' && <IdentityReview profile={profile} refresh={refresh} search={location.search} />}
+      {path === 'start-order' && <OutingForm profile={profile} />}
+      {path === 'checkout' && <BookingCheckout key={`${uid}${location.search}`} userId={uid} />}
+      {path === 'bookings' && <><header className="section-heading page-heading"><Eyebrow>YOUR ACCOUNT</Eyebrow><h1>My bookings</h1><p>Track quotes, payments, and confirmed outings here.</p><Link to={profile.verification_status === 'verified' ? '/start-order' : '/verify'} className="btn btn-dark mt-4"><CalendarDays size={17} /> {profile.verification_status === 'verified' ? 'Plan a new outing' : 'Check verification'}</Link></header><BookingList userId={uid} /></>}
+    </>}
   </div></div>;
 }
