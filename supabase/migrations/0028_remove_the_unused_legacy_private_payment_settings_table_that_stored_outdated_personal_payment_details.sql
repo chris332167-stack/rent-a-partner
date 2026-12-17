@@ -1,0 +1,1 @@
+drop table private.booking_settings

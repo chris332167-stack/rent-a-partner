@@ -1,0 +1,1 @@
+revoke all on table public.app_admin from public, anon, authenticated

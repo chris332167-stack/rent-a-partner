@@ -1,0 +1,1 @@
+alter table public.internal_companions enable row level security

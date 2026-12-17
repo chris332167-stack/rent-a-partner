@@ -1,0 +1,1 @@
+create table if not exists public.internal_companions (profile_id uuid primary key references public.profiles(id) on delete cascade, display_name text not null check (length(btrim(display_name)) between 2 and 100), approved boolean not null default false, created_at timestamptz not null default now())

@@ -1,0 +1,1 @@
+create policy "single admin reads private identity objects" on storage.objects for select to authenticated using (bucket_id='private-identities' and public.is_single_admin())

@@ -1,0 +1,1 @@
+create policy "active booking customer reads merchant qr" on storage.objects for select to authenticated using (bucket_id='payment-receipts' and name='merchant-qr/jazzcash-qr.jpeg' and exists(select 1 from public.bookings b where b.user_id=(select auth.uid()) and b.status='quoted' and b.total is not null and b.meetup_at>now()))

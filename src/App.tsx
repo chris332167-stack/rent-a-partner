@@ -6,6 +6,7 @@ import Booking, { bookingPaths } from './pages/Booking';
 import { ActivityDirectory, ActivityGuide } from './pages/ActivityGuide';
 import { CityDirectory, CityGuide, InfoPage, Missing, OccasionDirectory, OccasionGuide } from './pages/Guides';
 import Policy from './pages/Policy';
+import Admin from './pages/Admin';
 import { cities, occasions } from './content';
 import { activities } from './activities';
 import { policies, siteOrigin } from './policies';
@@ -46,5 +47,5 @@ function RouteDetails() {
   return null;
 }
 export default function App() {
-  return <SessionProvider><BrowserRouter><RouteDetails/><Routes><Route element={<Site/>}><Route index element={<Index/>}/><Route path="how-it-works" element={<InfoPage page="how"/>}/><Route path="safety" element={<InfoPage page="safety"/>}/><Route path="pricing" element={<InfoPage page="pricing"/>}/><Route path="faq" element={<InfoPage page="faq"/>}/><Route path="cities" element={<CityDirectory/>}/><Route path="cities/:city" element={<CityGuide/>}/><Route path="occasions" element={<OccasionDirectory/>}/><Route path="occasions/:occasion" element={<OccasionGuide/>}/><Route path="activities" element={<ActivityDirectory/>}/><Route path="activities/:activity" element={<ActivityGuide/>}/><Route path="activities/:activity/:city" element={<ActivityGuide/>}/>{policies.map(policy => <Route key={policy.slug} path={policy.slug} element={<Policy policy={policy}/>}/>)}<Route element={<Booking/>}>{bookingPaths.map(path => <Route path={path} key={path} element={null}/>)}</Route><Route path="*" element={<Missing/>}/></Route></Routes></BrowserRouter></SessionProvider>;
+  return <SessionProvider><BrowserRouter><RouteDetails/><Routes><Route path="/admin" element={<Admin/>}/><Route element={<Site/>}><Route index element={<Index/>}/><Route path="how-it-works" element={<InfoPage page="how"/>}/><Route path="safety" element={<InfoPage page="safety"/>}/><Route path="pricing" element={<InfoPage page="pricing"/>}/><Route path="faq" element={<InfoPage page="faq"/>}/><Route path="cities" element={<CityDirectory/>}/><Route path="cities/:city" element={<CityGuide/>}/><Route path="occasions" element={<OccasionDirectory/>}/><Route path="occasions/:occasion" element={<OccasionGuide/>}/><Route path="activities" element={<ActivityDirectory/>}/><Route path="activities/:activity" element={<ActivityGuide/>}/><Route path="activities/:activity/:city" element={<ActivityGuide/>}/>{policies.map(policy => <Route key={policy.slug} path={policy.slug} element={<Policy policy={policy}/>}/>)}<Route element={<Booking/>}>{bookingPaths.map(path => <Route path={path} key={path} element={null}/>)}</Route><Route path="*" element={<Missing/>}/></Route></Routes></BrowserRouter></SessionProvider>;
 }

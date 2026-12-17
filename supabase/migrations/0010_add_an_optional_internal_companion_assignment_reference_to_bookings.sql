@@ -1,0 +1,1 @@
+alter table public.bookings add column if not exists companion_id uuid references public.internal_companions(profile_id)

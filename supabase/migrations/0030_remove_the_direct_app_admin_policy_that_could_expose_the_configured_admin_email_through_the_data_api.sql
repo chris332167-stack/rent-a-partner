@@ -1,0 +1,1 @@
+drop policy "Single admin only read" on public.app_admin

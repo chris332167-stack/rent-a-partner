@@ -1,0 +1,1 @@
+create policy "single admin manages internal companions" on public.internal_companions for all to authenticated using (public.is_single_admin()) with check (public.is_single_admin())
