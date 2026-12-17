@@ -1,0 +1,1 @@
+grant execute on function public.request_booking(text,text,text,text,timestamp with time zone,integer,text,text,boolean,boolean) to authenticated

@@ -26,17 +26,22 @@ export default function Booking() {
   const refresh = useCallback(async () => {
     if (!uid) return;
     setError('');
-    const {data, error} = await supabase.from('profiles').select('id, city, full_name, verification_status').eq('id', uid).maybeSingle();
-    if (error) {setError(error.message); return;}
-    setProfile(data as Profile | null); setLoaded(uid);
+    try {
+      const {data, error} = await supabase.from('profiles').select('id, city, full_name, verification_status').eq('id', uid).maybeSingle();
+      if (error) throw error;
+      setProfile(data as Profile | null); setLoaded(uid);
+    } catch (e) {setError(errorText(e));}
   }, [uid]);
   useEffect(() => {void refresh();}, [refresh]);
   async function completeProfile(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setSaving(true); setError('');
     const form = new FormData(e.currentTarget);
-    const {error} = await supabase.rpc('complete_profile', {p_name: form.get('name'), p_city: form.get('city')});
-    if (error) setError(errorText(error)); else await refresh();
-    setSaving(false);
+    try {
+      const {error} = await supabase.rpc('complete_profile', {p_name: form.get('name'), p_city: form.get('city')});
+      if (error) throw error;
+      await refresh();
+    } catch (e) {setError(errorText(e));}
+    finally {setSaving(false);}
   }
   if (!ready) return <div className="wrap section" role="status">Checking your account…</div>;
   if (!user && path === 'auth/callback') {
@@ -51,7 +56,7 @@ export default function Booking() {
   if (uid && loaded === uid && auth) {
     const target = params.get('continue');
     params.delete('continue');
-    const fallback = params.has('city') || params.has('occasion') ? '/start-order' : '/bookings';
+    const fallback = params.has('city') || params.has('occasion') || params.has('category') ? '/start-order' : '/bookings';
     const next = target && ['verify','start-order','checkout','bookings'].includes(target) ? `/${target}` : fallback;
     return <Navigate to={`${profile?.verification_status === 'verified' ? next : '/verify'}${params.size ? `?${params}` : ''}`} replace />;
   }

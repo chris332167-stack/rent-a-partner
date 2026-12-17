@@ -1,0 +1,1 @@
+revoke all on function public.request_booking(text,text,text,text,timestamp with time zone,integer,text,text,boolean,boolean) from public, anon

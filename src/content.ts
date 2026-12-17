@@ -32,18 +32,22 @@ export const cities = [
   ['hyderabad', 'Hyderabad', 'Sindh', 'Latifabad cafés, Sindh Museum, and Resham Gali', 'Confirm the venue branch or Latifabad unit number in your meetup plan.'],
 ].map(([id, name, region, venues, tip]) => ({ id, name, region, venues, tip }));
 export const faqs = [
-  ['Is this a dating service?', 'No. WeekendBuddyPK is designed for platonic company at public outings and events. There are no profiles to browse, swipes, or dating features.'],
-  ['How do I request a booking?', 'Create an account, complete identity verification, and submit your outing details. Once our team reviews availability and the route, open checkout to review the fare.'],
-  ['How is the fare calculated?', 'Companion time costs Rs. 2,000 per hour. Fuel is Rs. 25 per kilometre based on the reviewed route. You see the itemized total before payment.'],
-  ['What do I need for identity verification?', 'Upload a current selfie and a valid CNIC, passport, or driving license. The documents are stored privately and reviewed by our team.'],
-  ['How do I pay?', 'Follow the payment instructions in your signed-in checkout. Pay 50% in advance and the balance at the meetup, or pay in full. Upload a screenshot or enter the transaction ID for review.'],
-  ['How do I get booking help?', `Email ${supportEmail} with your booking reference. Never email identity documents or payment receipts.`],
-  ['How does the welcome offer work?', 'New accounts get 50% off their first two eligible bookings within 30 days of signup. Checkout applies and reserves the discount. A confirmed booking uses the reserved offer.'],
+  ['Is WeekendBuddyPK a dating app?', 'No. WeekendBuddyPK is a managed, strictly platonic social companionship service for public outings. There are no dating profiles, swipes, matchmaking, or escort services.'],
+  ['How does WeekendBuddyPK work?', 'Create an account, confirm you are 18 or older, and complete private identity verification. Send your public outing plan; our team checks availability, reviews the route, and assigns an approved team companion. You review the quote and pay through your private checkout.'],
+  ['Are companions selected from a public marketplace?', 'No. WeekendBuddyPK is a managed service, not an open marketplace. Our team reviews each request and coordinates an approved internal team member.'],
+  ['How do I book a companion in Lahore, Islamabad, or Karachi?', 'Choose a city, activity, public venue, date, start time, and duration. After your identity check, submit the plan for a route and fare review. Checkout becomes available when the team quotes your booking.'],
+  ['How is the fare calculated?', 'Companion time costs Rs. 2,000 per hour. Fuel is Rs. 25 per kilometre based on the route reviewed by our team. Your checkout shows the itemized total before payment.'],
+  ['How does JazzCash payment work at checkout?', 'Once your active booking is quoted, its private checkout displays the merchant QR and transfer instructions. Choose a 50% advance or full payment, then provide the transaction ID or upload a receipt. The team reviews transfers before confirming bookings.'],
+  ['What do I need for identity verification?', 'Confirm that you are at least 18, then upload a current selfie and a valid CNIC, passport, or driving license. The files are stored privately and reviewed by the team.'],
+  ['How does the first-two-meetups offer work?', 'New accounts may receive 50% off their first two eligible bookings within 30 days of signup. Checkout checks eligibility and shows any reserved discount in the fare breakdown.'],
+  ['Is WeekendBuddyPK affiliated with The Perfect Date?', 'No. The service was inspired in part by The Perfect Date, but WeekendBuddyPK is independent and is not affiliated with, endorsed by, or sponsored by the film or its creators.'],
+  ['How do I get booking help?', `Email ${supportEmail} with your booking reference. Do not email identity documents or payment receipts.`],
 ];
 export const money = (amount: number) => `Rs. ${amount.toLocaleString('en-PK')}`;
-export const bookingQuery = (city?: string, occasion?: string) => {
+export const bookingQuery = (city?: string, occasion?: string, category?: string) => {
   const params = new URLSearchParams();
   if (city) params.set('city', city);
   if (occasion) params.set('occasion', occasion);
+  if (category) params.set('category', category);
   return params.size ? `?${params}` : '';
 };

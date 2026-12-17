@@ -26,6 +26,10 @@ export function OutingForm({profile}: {profile: Profile}) {
   const [params] = useSearchParams();
   const [city, setCity] = useState(() => cities.find(c => c.id === params.get('city'))?.id ?? profile.city);
   const [occasion, setOccasion] = useState(() => occasions.find(o => o.id === params.get('occasion'))?.id ?? occasions[0].id);
+  const [categoryOptions,setCategoryOptions] = useState<{slug:string;title:string;category_group:string}[]>([]);
+  const [category,setCategory] = useState(() => params.get('category') ?? '');
+  const [loadingCategories,setLoadingCategories] = useState(true);
+  useEffect(() => {let active=true;async function loadCategories(){try{const {data,error}=await supabase.from('companion_categories').select('slug,title,category_group').eq('is_active',true).order('sort_order');if(error)throw error;if(active)setCategoryOptions(Array.isArray(data)?data:[]);}catch(e){if(active)setError(errorText(e));}finally{if(active)setLoadingCategories(false);}}void loadCategories();return()=>{active=false;};},[]);
   const [hours, setHours] = useState(2);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -33,15 +37,16 @@ export function OutingForm({profile}: {profile: Profile}) {
     e.preventDefault(); setError(''); setBusy(true);
     const form = new FormData(e.currentTarget);
     if (form.get('policy-consent') !== 'on') {setError('Accept the booking policies before requesting a quote.'); setBusy(false); return;}
-    const get = (label: string) => String(form.get(label) === 'custom' ? form.get(`${label}-custom`) : form.get(label)).trim();
+    if (!categoryOptions.some(item=>item.slug===category)) {setError('Choose an available activity topic before requesting a quote.'); setBusy(false); return;}
+    const get = (label: string) => String(form.get(label) === 'custom' ? form.get(`${label}-custom`) ?? '' : form.get(label) ?? '').trim();
     try {
-      const {data, error} = await supabase.rpc('request_booking',{p_city:city,p_occasion:occasion,p_pickup:get('Pickup'),p_destination:get('Destination'),p_meetup:`${form.get('date')}T${form.get('time')}:00+05:00`,p_hours:hours,p_requirements:get('requirements')});
+      const {data, error} = await supabase.rpc('request_booking',{p_city:city,p_occasion:occasion,p_pickup:get('Pickup'),p_destination:get('Destination'),p_meetup:`${form.get('date')}T${form.get('time')}:00+05:00`,p_hours:hours,p_requirements:get('requirements'),p_category_slug:category,p_age_confirmed:true,p_policy_consented:form.get('policy-consent')==='on'});
       if (error) throw error;
       navigate(`/checkout?booking=${data}`);
     } catch (e) {setError(errorText(e));} finally {setBusy(false);}
   }
   const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0,10);
-  return <><header className="section-heading page-heading"><Eyebrow>OUTING DETAILS</Eyebrow><h1>Plan your outing</h1><p>Pick a public meeting point and tell us where you’re headed.</p></header><div className="guide-grid"><form className="panel" onSubmit={submit}><div className="form-grid"><label className="field">City<select value={city} onChange={e => setCity(e.target.value)}><CityOptions /></select></label><label className="field">Occasion<select value={occasion} onChange={e => setOccasion(e.target.value)}>{occasions.map(o => <option value={o.id} key={o.id}>{o.name}</option>)}</select></label><LocationField key={`${city}-pickup`} name="Pickup" city={city} occasion={occasion} /><LocationField key={`${city}-destination`} name="Destination" city={city} occasion={occasion} /><label className="field">Date<input required name="date" type="date" min={today} /></label><label className="field">Start time (PKT)<input required name="time" type="time" /></label><label className="field">Duration<select value={hours} onChange={e => setHours(Number(e.target.value))}>{[1,2,3,4,5,6,7,8].map(h => <option key={h} value={h}>{h} {h === 1 ? 'hour' : 'hours'}</option>)}</select></label></div><label className="field">Requirements / accessibility notes<textarea name="requirements" maxLength={1000} rows={3} placeholder="Anything we should know about your outing?" /></label><div className="my-5 space-y-2"><label className="flex items-start gap-3"><input className="mt-1" required type="checkbox" name="policy-consent" /><span>I have read and accept the booking policies and confirm that I am at least 18.</span></label><div className="flex flex-wrap gap-x-4 gap-y-2 pl-7 text-sm">{policies.map(policy => <Link key={policy.slug} className="inline-link" to={`/${policy.slug}`} target="_blank" rel="noopener">{policy.title}</Link>)}</div></div>{error && <p className="error-note" role="alert">{error}</p>}<button className="btn btn-dark" disabled={busy}>{busy ? 'Submitting…' : 'Request a quote'} <ArrowRight size={17} /></button></form><aside className="panel fare"><span className="icon-tile"><ClipboardList size={21}/></span><h2>Fare breakdown</h2><dl className="line-items"><div><dt>Companion time · {hours} hr</dt><dd>{money(2000*hours)}</dd></div><div><dt>Fuel · Rs. 25 / km</dt><dd>After route review</dd></div></dl><div className="promo-note"><Tag size={17} /><span>New members get 50% off their first two eligible meetups within 30 days of signing up.</span></div></aside></div></>;
+  return <><header className="section-heading page-heading"><Eyebrow>OUTING DETAILS</Eyebrow><h1>Plan your outing</h1><p>Pick a public meeting point and tell us where you’re headed.</p></header><div className="guide-grid"><form className="panel" onSubmit={submit}><div className="form-grid"><label className="field">City<select value={city} onChange={e => setCity(e.target.value)}><CityOptions /></select></label><label className="field">Activity / keyword<select required value={category} onChange={e=>setCategory(e.target.value)} disabled={loadingCategories}><option value="">{loadingCategories?'Loading topics…':'Choose an activity topic'}</option>{categoryOptions.map(item=><option key={item.slug} value={item.slug}>{item.title} · {item.category_group}</option>)}</select></label><label className="field">Occasion<select value={occasion} onChange={e => setOccasion(e.target.value)}>{occasions.map(o => <option value={o.id} key={o.id}>{o.name}</option>)}</select></label><LocationField key={`${city}-pickup`} name="Pickup" city={city} occasion={occasion} /><LocationField key={`${city}-destination`} name="Destination" city={city} occasion={occasion} /><label className="field">Date<input required name="date" type="date" min={today} /></label><label className="field">Start time (PKT)<input required name="time" type="time" /></label><label className="field">Duration<select value={hours} onChange={e => setHours(Number(e.target.value))}>{[1,2,3,4,5,6,7,8].map(h => <option key={h} value={h}>{h} {h === 1 ? 'hour' : 'hours'}</option>)}</select></label></div><label className="field">Requirements / accessibility notes<textarea name="requirements" maxLength={1000} rows={3} placeholder="Anything we should know about your outing?" /></label><div className="my-5 space-y-2"><label className="flex items-start gap-3"><input className="mt-1" required type="checkbox" name="policy-consent" /><span>I have read and accept the booking policies, and confirm I am at least 18.</span></label><div className="flex flex-wrap gap-x-4 gap-y-2 pl-7 text-sm">{policies.map(policy => <Link key={policy.slug} className="inline-link" to={`/${policy.slug}`} target="_blank" rel="noopener">{policy.title}</Link>)}</div></div>{error && <p className="error-note" role="alert">{error}</p>}<button className="btn btn-dark" disabled={busy||loadingCategories||!category}>{busy ? 'Submitting…' : 'Request a quote'} <ArrowRight size={17} /></button></form><aside className="panel fare"><span className="icon-tile"><ClipboardList size={21}/></span><h2>Fare breakdown</h2><dl className="line-items"><div><dt>Companion time · {hours} hr</dt><dd>{money(2000*hours)}</dd></div><div><dt>Fuel · Rs. 25 / km</dt><dd>After route review</dd></div></dl><div className="promo-note"><Tag size={17} /><span>New members get 50% off their first two eligible meetups within 30 days of signing up.</span></div></aside></div></>;
 }
 function TripDetails({booking}: {booking: BookingRow}) {return <><h2>{occasions.find(o => o.id === booking.occasion)?.name} · {cities.find(c => c.id === booking.city)?.name}</h2><p>{booking.pickup} → {booking.destination}<br />{dateLabel(booking.meetup_at)} PKT · {booking.hours} hr</p></>;}
 function Fare({booking}: {booking: BookingRow}) {return <aside className="panel fare"><span className="icon-tile"><ClipboardList size={21} /></span><h2>Your fare</h2><dl className="line-items"><div><dt>Companion time · {booking.hours} hr</dt><dd>{money(booking.hours*2000)}</dd></div><div><dt>Fuel · {booking.distance_km} km</dt><dd>{money((booking.distance_km ?? 0)*25)}</dd></div><div><dt>Subtotal</dt><dd>{money(booking.subtotal ?? 0)}</dd></div>{!!booking.discount && <div><dt>First 2 Meetups · 50% off</dt><dd>−{money(booking.discount)}</dd></div>}<div className="total"><dt>Payable total</dt><dd>{money(booking.total ?? 0)}</dd></div></dl>{booking.promo_slot && <div className="promo-note"><Tag size={17} /><span>Welcome offer · {booking.promo_slot} of 2<br />{booking.status === 'confirmed' ? 'Promo booking used' : 'Promo booking reserved'}</span></div>}</aside>;}
@@ -49,8 +54,11 @@ export function BookingList({userId}: {userId: string}) {
   const [items, setItems] = useState<BookingRow[] | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
-    const {data, error} = await supabase.from('bookings').select(bookingColumns).eq('user_id',userId).order('created_at',{ascending:false}).limit(50);
-    setError(error?.message ?? ''); if (!error) setItems(data as BookingRow[]);
+    try {
+      const {data,error} = await supabase.from('bookings').select(bookingColumns).eq('user_id',userId).order('created_at',{ascending:false}).limit(50);
+      if (error) throw error;
+      setItems(Array.isArray(data)?data as BookingRow[]:[]); setError('');
+    } catch (e) {setError(errorText(e));}
   }, [userId]);
   useEffect(() => {void load();}, [load]);
   return <div className="grid gap-4"><button className="btn btn-outline w-fit" onClick={load}><RefreshCw size={16} /> Refresh bookings</button>{error && <p className="error-note" role="alert">{error}</p>}{!items && !error && <p role="status">Loading bookings…</p>}{items?.length === 0 && <p>No bookings yet.</p>}{items?.map(booking => <article className="panel" key={booking.id}><span className="booking-status">{statuses[booking.status]}</span><TripDetails booking={booking} /><Link className="text-link" to={`/checkout?booking=${booking.id}`}>{booking.status === 'quoted' ? 'Go to checkout' : 'View details'} <ArrowRight size={16} /></Link></article>)}</div>;
@@ -69,9 +77,11 @@ export function BookingCheckout({userId}: {userId: string}) {
   const [copyStatus,setCopyStatus] = useState('');
   const load = useCallback(async () => {
     if (!validId) return;
-    const {data, error} = await supabase.from('bookings').select(bookingColumns).eq('id',bookingId).eq('user_id',userId).maybeSingle();
-    setError(error?.message ?? '');
-    if (!error) {setRow(data as BookingRow | null); setLoaded(true); if (data?.status !== 'quoted') setCheckout(null);}
+    try {
+      const {data,error} = await supabase.from('bookings').select(bookingColumns).eq('id',bookingId).eq('user_id',userId).maybeSingle();
+      if (error) throw error;
+      setRow(data as BookingRow|null); setLoaded(true); setError(''); if(data?.status!=='quoted')setCheckout(null);
+    } catch(e) {setError(errorText(e));}
   },[bookingId, userId, validId]);
   useEffect(() => {void load();},[load]);
   async function showPayment() {

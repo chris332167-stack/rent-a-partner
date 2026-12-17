@@ -1,0 +1,1 @@
+grant select on table public.companion_categories to anon, authenticated
