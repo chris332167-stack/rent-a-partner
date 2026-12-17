@@ -1,3 +1,5 @@
+import { supportEmail } from './policies';
+
 export const photo = (id: string, width = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`;
 export const heroPhoto = photo('photo-1529156069898-49953e39b3ac', 1400);
 export const occasions = [
@@ -30,11 +32,12 @@ export const cities = [
   ['hyderabad', 'Hyderabad', 'Sindh', 'Latifabad cafés, Sindh Museum, and Resham Gali', 'Confirm the venue branch or Latifabad unit number in your meetup plan.'],
 ].map(([id, name, region, venues, tip]) => ({ id, name, region, venues, tip }));
 export const faqs = [
-  ['Is this a dating service?', 'No. Rent a Partner is designed for platonic company at public outings and events. There are no profiles to browse, swipes, or dating features.'],
+  ['Is this a dating service?', 'No. WeekendBuddyPK is designed for platonic company at public outings and events. There are no profiles to browse, swipes, or dating features.'],
   ['How do I request a booking?', 'Create an account, complete identity verification, and submit your outing details. Once our team reviews availability and the route, open checkout to review the fare.'],
   ['How is the fare calculated?', 'Companion time costs Rs. 2,000 per hour. Fuel is Rs. 25 per kilometre based on the reviewed route. You see the itemized total before payment.'],
   ['What do I need for identity verification?', 'Upload a current selfie and a valid CNIC, passport, or driving license. The documents are stored privately and reviewed by our team.'],
-  ['How do I pay?', 'Use Easypaisa at checkout. Pay 50% in advance and the balance at the meetup, or pay in full. Upload a screenshot or enter the transaction ID for review.'],
+  ['How do I pay?', 'Follow the payment instructions in your signed-in checkout. Pay 50% in advance and the balance at the meetup, or pay in full. Upload a screenshot or enter the transaction ID for review.'],
+  ['How do I get booking help?', `Email ${supportEmail} with your booking reference. Never email identity documents or payment receipts.`],
   ['How does the welcome offer work?', 'New accounts get 50% off their first two eligible bookings within 30 days of signup. Checkout applies and reserves the discount. A confirmed booking uses the reserved offer.'],
 ];
 export const money = (amount: number) => `Rs. ${amount.toLocaleString('en-PK')}`;
