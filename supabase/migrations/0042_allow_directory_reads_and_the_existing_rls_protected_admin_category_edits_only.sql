@@ -1,0 +1,1 @@
+GRANT SELECT, UPDATE ON TABLE public.companion_categories TO authenticated;

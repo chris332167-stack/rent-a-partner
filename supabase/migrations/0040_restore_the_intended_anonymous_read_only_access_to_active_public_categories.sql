@@ -1,0 +1,1 @@
+GRANT SELECT ON TABLE public.companion_categories TO anon;

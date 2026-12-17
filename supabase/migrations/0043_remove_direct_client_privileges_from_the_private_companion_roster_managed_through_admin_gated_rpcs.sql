@@ -1,0 +1,1 @@
+REVOKE ALL PRIVILEGES ON TABLE public.internal_companions FROM anon, authenticated;
